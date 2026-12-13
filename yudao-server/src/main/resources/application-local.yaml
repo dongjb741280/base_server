@@ -223,6 +223,14 @@ wx:
 
 # 芋道配置项，设置当前项目所有自定义的配置
 yudao:
+  # 仅本地开发默认值；环境变量存在时优先使用环境变量。
+  crm-call:
+    base-url: ${CRM_CALL_BASE_URL:http://127.0.0.1:7200/voxai-call}
+    default-agent-key: ${CRM_CALL_DEFAULT_AGENT_KEY:agent1001}
+    default-agent-password: ${CRM_CALL_DEFAULT_AGENT_PASSWORD:12345678}
+    ws-url: ${CRM_CALL_WS_URL:ws://127.0.0.1:7250/ws}
+    http-base: ${CRM_CALL_HTTP_BASE:http://127.0.0.1:7200/voxai-call}
+    callback-secret: ${CRM_CALLBACK_SECRET:12345678}
   captcha:
     enable: false # 本地环境，暂时关闭图片验证码，方便登录等接口的测试；
   security:

@@ -33,7 +33,8 @@ public class CrmPermissionUtils {
      */
     public static boolean isCrmAdmin() {
         PermissionCommonApi permissionApi = SpringUtil.getBean(PermissionCommonApi.class);
-        return permissionApi.hasAnyRoles(getLoginUserId(), RoleCodeEnum.CRM_ADMIN.getCode());
+        return permissionApi.hasAnyRoles(getLoginUserId(), RoleCodeEnum.CRM_ADMIN.getCode(),
+                RoleCodeEnum.SUPER_ADMIN.getCode());
     }
 
     /**

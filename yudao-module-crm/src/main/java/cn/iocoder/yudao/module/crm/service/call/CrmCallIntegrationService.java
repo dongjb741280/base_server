@@ -7,8 +7,10 @@ import cn.iocoder.yudao.module.crm.dal.mysql.call.CrmCallRecordMapper;
 import cn.iocoder.yudao.module.crm.dal.dataobject.clue.CrmClueDO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.contact.CrmContactDO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.customer.CrmCustomerDO;
+import cn.iocoder.yudao.module.crm.dal.dataobject.permission.CrmPermissionDO;
 import cn.iocoder.yudao.module.crm.enums.common.CrmBizTypeEnum;
 import cn.iocoder.yudao.module.crm.enums.permission.CrmPermissionLevelEnum;
+import cn.iocoder.yudao.module.crm.util.CrmPermissionUtils;
 import cn.iocoder.yudao.module.crm.service.clue.CrmClueService;
 import cn.iocoder.yudao.module.crm.service.contact.CrmContactService;
 import cn.iocoder.yudao.module.crm.service.customer.CrmCustomerService;
@@ -26,6 +28,7 @@ import org.springframework.web.client.RestTemplate;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
@@ -47,15 +50,30 @@ public class CrmCallIntegrationService {
     @Value("${yudao.crm-call.http-base:}") private String callHttpBase;
 
     public CrmCallDialRespVO dial(CrmCallDialReqVO req) {
-        if (!StringUtils.hasText(callBaseUrl) || !StringUtils.hasText(defaultAgentKey)
-                || !StringUtils.hasText(defaultAgentPassword)) {
-            throw new IllegalStateException("CRM 呼叫服务尚未配置坐席凭证");
-        }
+        validateDialConfiguration();
         Long userId = getLoginUserId();
         Target target = resolve(req.getBizType(), req.getBizId(), req.getContactId(), userId);
         String token = loginAgent();
         return new CrmCallDialRespVO(target.phone, defaultAgentKey, token, 2, 1,
                 callWsUrl, callHttpBase, TenantContextHolder.getRequiredTenantId(), userId);
+    }
+
+    private void validateDialConfiguration() {
+        List<String> missing = new ArrayList<>();
+        addMissingConfiguration(missing, callBaseUrl, "yudao.crm-call.base-url");
+        addMissingConfiguration(missing, defaultAgentKey, "yudao.crm-call.default-agent-key");
+        addMissingConfiguration(missing, defaultAgentPassword, "yudao.crm-call.default-agent-password");
+        addMissingConfiguration(missing, callWsUrl, "yudao.crm-call.ws-url");
+        addMissingConfiguration(missing, callHttpBase, "yudao.crm-call.http-base");
+        if (!missing.isEmpty()) {
+            throw new IllegalStateException("CRM 呼叫服务配置不完整，缺少配置项: " + String.join(", ", missing));
+        }
+    }
+
+    private static void addMissingConfiguration(List<String> missing, String value, String property) {
+        if (!StringUtils.hasText(value)) {
+            missing.add(property);
+        }
     }
 
     private String loginAgent() {
@@ -143,7 +161,7 @@ public class CrmCallIntegrationService {
             if (contactId != null) {
                 CrmContactDO contact = contactService.getContact(contactId);
                 if (contact == null || !bizId.equals(contact.getCustomerId())) throw new IllegalArgumentException("联系人不属于该客户");
-                if (!permissionService.hasPermission(CrmBizTypeEnum.CRM_CONTACT.getType(), contactId, userId, CrmPermissionLevelEnum.READ)) throw new IllegalArgumentException("无联系人查看权限");
+                requireReadPermission(CrmBizTypeEnum.CRM_CONTACT.getType(), contactId, userId);
                 return new Target(first(contact.getMobile(), contact.getTelephone()));
             }
             CrmCustomerDO customer = customerService.getCustomer(bizId);
@@ -166,8 +184,26 @@ public class CrmCallIntegrationService {
     }
 
     private void requireReadPermission(Integer bizType, Long bizId, Long userId) {
-        if (!permissionService.hasPermission(bizType, bizId, userId, CrmPermissionLevelEnum.READ)) throw new IllegalArgumentException("无 CRM 记录查看权限");
+        if (CrmPermissionUtils.isCrmAdmin()) {
+            return;
+        }
+        List<CrmPermissionDO> permissions = permissionService.getPermissionListByBiz(bizType, bizId);
+        if (!hasReadPermission(permissions, userId)) {
+            throw new IllegalArgumentException("无 CRM 记录查看权限");
+        }
     }
+
+    static boolean hasReadPermission(List<CrmPermissionDO> permissions, Long userId) {
+        if (permissions == null || userId == null) {
+            return false;
+        }
+        return permissions.stream().filter(java.util.Objects::nonNull).anyMatch(permission ->
+                userId.equals(permission.getUserId())
+                        && (CrmPermissionLevelEnum.OWNER.getLevel().equals(permission.getLevel())
+                        || CrmPermissionLevelEnum.WRITE.getLevel().equals(permission.getLevel())
+                        || CrmPermissionLevelEnum.READ.getLevel().equals(permission.getLevel())));
+    }
+
     private static String first(String a, String b) { String phone = StringUtils.hasText(a) ? a : b; if (!StringUtils.hasText(phone)) throw new IllegalArgumentException("CRM 记录没有可拨打号码"); return phone; }
     private static Long longValue(JsonNode node, String name) { try { return node.path(name).isNumber() ? node.path(name).longValue() : Long.valueOf(node.path(name).asText()); } catch (Exception ignored) { return null; } }
     private static String text(JsonNode node, String name) { return node.path(name).asText(""); }
