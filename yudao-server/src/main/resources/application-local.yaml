@@ -230,6 +230,7 @@ yudao:
     default-agent-password: ${CRM_CALL_DEFAULT_AGENT_PASSWORD:12345678}
     ws-url: ${CRM_CALL_WS_URL:ws://127.0.0.1:7250/ws}
     http-base: ${CRM_CALL_HTTP_BASE:http://127.0.0.1:7200/voxai-call}
+    sip-ws-url: ${CRM_CALL_SIP_WS_URL:ws://172.20.10.5:5066}
     callback-secret: ${CRM_CALLBACK_SECRET:12345678}
   captcha:
     enable: false # 本地环境，暂时关闭图片验证码，方便登录等接口的测试；

@@ -48,14 +48,18 @@ public class CrmCallIntegrationService {
     @Value("${yudao.crm-call.default-agent-password:}") private String defaultAgentPassword;
     @Value("${yudao.crm-call.ws-url:}") private String callWsUrl;
     @Value("${yudao.crm-call.http-base:}") private String callHttpBase;
+    @Value("${yudao.crm-call.sip-ws-url:ws://127.0.0.1:5066}") private String sipWsUrl;
 
     public CrmCallDialRespVO dial(CrmCallDialReqVO req) {
         validateDialConfiguration();
         Long userId = getLoginUserId();
         Target target = resolve(req.getBizType(), req.getBizId(), req.getContactId(), userId);
-        String token = loginAgent();
-        return new CrmCallDialRespVO(target.phone, defaultAgentKey, token, 2, 1,
-                callWsUrl, callHttpBase, TenantContextHolder.getRequiredTenantId(), userId);
+        JsonNode loginData = loginAgent();
+        List<String> sips = new ArrayList<>();
+        loginData.path("sips").forEach(sip -> sips.add(sip.asText()));
+        return new CrmCallDialRespVO(target.phone, defaultAgentKey, loginData.path("token").asText(), 2, 1,
+                callWsUrl, callHttpBase, sips, loginData.path("sipPwd").asText(), sipWsUrl,
+                TenantContextHolder.getRequiredTenantId(), userId);
     }
 
     private void validateDialConfiguration() {
@@ -76,7 +80,7 @@ public class CrmCallIntegrationService {
         }
     }
 
-    private String loginAgent() {
+    private JsonNode loginAgent() {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hash = digest.digest(defaultAgentPassword.getBytes(StandardCharsets.UTF_8));
@@ -89,7 +93,7 @@ public class CrmCallIntegrationService {
             if (response.path("code").asInt(-1) != 0 || !StringUtils.hasText(response.path("data").path("token").asText())) {
                 throw new IllegalStateException(response.path("message").asText("坐席登录失败"));
             }
-            return response.path("data").path("token").asText();
+            return response.path("data");
         } catch (IllegalStateException error) {
             throw error;
         } catch (Exception error) {
