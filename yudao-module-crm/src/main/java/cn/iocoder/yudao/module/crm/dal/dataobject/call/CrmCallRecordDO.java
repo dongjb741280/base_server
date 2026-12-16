@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.crm.dal.dataobject.call;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
+import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -17,7 +18,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CrmCallRecordDO extends BaseDO {
-    @TableId
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
     private Long tenantId;
     private Long callId;

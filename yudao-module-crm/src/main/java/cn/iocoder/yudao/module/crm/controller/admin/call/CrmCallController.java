@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.crm.controller.admin.call.vo.CrmCallDialReqVO;
 import cn.iocoder.yudao.module.crm.controller.admin.call.vo.CrmCallDialRespVO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.call.CrmCallRecordDO;
 import cn.iocoder.yudao.module.crm.service.call.CrmCallIntegrationService;
+import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -43,6 +44,7 @@ public class CrmCallController {
 
     @PostMapping("/cdr-callback")
     @PermitAll
+    @TenantIgnore // Call center callback has no CRM tenant context; tenantId is validated from the signed payload.
     @Operation(summary = "接收呼叫中心话单回调")
     public ResponseEntity<Void> cdrCallback(@RequestHeader(value = "X-CRM-Callback-Secret", required = false) String secret,
                                             @RequestBody String body) throws Exception {

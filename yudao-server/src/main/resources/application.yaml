@@ -261,6 +261,7 @@ yudao:
   # CRM 呼叫中心集成配置。环境变量存在时优先使用环境变量。
   crm-call:
     base-url: ${CRM_CALL_BASE_URL:http://127.0.0.1:7200/voxai-call}
+    recording-base-url: ${CRM_CALL_RECORDING_BASE_URL:http://127.0.0.1:7100/voxai-admin}
     default-agent-key: ${CRM_CALL_DEFAULT_AGENT_KEY:agent1001}
     default-agent-password: ${CRM_CALL_DEFAULT_AGENT_PASSWORD:12345678}
     ws-url: ${CRM_CALL_WS_URL:ws://127.0.0.1:7250/ws}

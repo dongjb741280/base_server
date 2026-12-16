@@ -44,6 +44,8 @@ public class CrmCallIntegrationService {
     @Resource private ObjectMapper objectMapper;
 
     @Value("${yudao.crm-call.base-url:}") private String callBaseUrl;
+    @Value("${yudao.crm-call.recording-base-url:http://127.0.0.1:7100/voxai-admin}") private String recordingBaseUrl;
+    @Value("${yudao.crm-call.callback-secret:}") private String callbackSecret;
     @Value("${yudao.crm-call.default-agent-key:}") private String defaultAgentKey;
     @Value("${yudao.crm-call.default-agent-password:}") private String defaultAgentPassword;
     @Value("${yudao.crm-call.ws-url:}") private String callWsUrl;
@@ -122,7 +124,12 @@ public class CrmCallIntegrationService {
         requireReadPermission(record.getBizType(), record.getBizId(), getLoginUserId());
         if (!StringUtils.hasText(record.getRecordKey())) return null;
         try {
-            String response = restTemplate.getForObject(callBaseUrl + "/config/callRecording/" + record.getCallId(), String.class);
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("X-CRM-Callback-Secret", callbackSecret);
+            ResponseEntity<String> recordingResponse = restTemplate.exchange(
+                    recordingBaseUrl + "/config/crmCallRecording/" + record.getCallId(), HttpMethod.GET,
+                    new HttpEntity<>(headers), String.class);
+            String response = recordingResponse.getBody();
             return objectMapper.readTree(response).path("data").asText();
         } catch (Exception error) {
             throw new IllegalStateException("无法获取通话录音", error);
@@ -148,7 +155,7 @@ public class CrmCallIntegrationService {
         record.setContactId(longValue(data, "crmContactId"));
         record.setUserId(longValue(data, "crmUserId")); record.setDirection(direction); record.setPhone(phone);
         record.setAgentKey(text(root, "agentKey")); record.setAgentName(text(root, "agentName"));
-        record.setAnswered(root.path("answerFlag").asInt(0) == 1);
+        record.setAnswered(root.path("talkTime").asLong(0) > 0);
         record.setCallTime(longValue(root, "callTime")); record.setAnswerTime(longValue(root, "answerTime"));
         record.setEndTime(longValue(root, "endTime")); record.setTalkTime(longValue(root, "talkTime"));
         record.setRecordKey(text(root, "record")); record.setCdrJson(body);
