@@ -9,6 +9,13 @@ import java.util.List;
 
 @Mapper
 public interface CrmCallRecordMapper extends BaseMapperX<CrmCallRecordDO> {
+    default List<CrmCallRecordDO> selectPendingFollowUps(Long tenantId, Long userId) {
+        return selectList(new LambdaQueryWrapperX<CrmCallRecordDO>()
+                .eq(CrmCallRecordDO::getTenantId, tenantId)
+                .eq(CrmCallRecordDO::getFollowUpStatus, "pending")
+                .eq(CrmCallRecordDO::getFollowUpUserId, userId)
+                .orderByAsc(CrmCallRecordDO::getCallTime));
+    }
     default CrmCallRecordDO selectByCallId(Long tenantId, Long callId) {
         return selectOne(new LambdaQueryWrapperX<CrmCallRecordDO>()
                 .eq(CrmCallRecordDO::getTenantId, tenantId).eq(CrmCallRecordDO::getCallId, callId));

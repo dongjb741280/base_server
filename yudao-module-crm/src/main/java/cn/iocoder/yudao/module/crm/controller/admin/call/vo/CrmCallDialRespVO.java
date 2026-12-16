@@ -20,4 +20,5 @@ public class CrmCallDialRespVO {
     private String sipWsUrl;
     private Long tenantId;
     private Long userId;
+    private Long ownerUserId;
 }

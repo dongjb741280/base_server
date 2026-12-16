@@ -17,6 +17,12 @@ CREATE TABLE IF NOT EXISTS `crm_call_record` (
   `talk_time` bigint DEFAULT NULL,
   `record_key` varchar(512) DEFAULT NULL,
   `cdr_json` json,
+  `follow_up_status` varchar(32) NOT NULL DEFAULT 'pending' COMMENT 'pending/processing/completed/failed',
+  `follow_up_user_id` bigint DEFAULT NULL COMMENT 'CRM 回访负责人用户 ID',
+  `transcript_status` varchar(32) NOT NULL DEFAULT 'pending' COMMENT 'pending/processing/completed/failed',
+  `transcript` longtext COMMENT 'AI 通话转写文本',
+  `summary_status` varchar(32) NOT NULL DEFAULT 'pending' COMMENT 'pending/processing/completed/failed',
+  `summary` text COMMENT 'AI 通话摘要',
   `creator` varchar(64) DEFAULT NULL,
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updater` varchar(64) DEFAULT NULL,
@@ -24,5 +30,6 @@ CREATE TABLE IF NOT EXISTS `crm_call_record` (
   `deleted` bit(1) NOT NULL DEFAULT b'0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_crm_call_tenant_call` (`tenant_id`,`call_id`),
-  KEY `idx_crm_call_biz` (`tenant_id`,`biz_type`,`biz_id`)
+  KEY `idx_crm_call_biz` (`tenant_id`,`biz_type`,`biz_id`),
+  KEY `idx_crm_call_follow_up` (`tenant_id`,`follow_up_user_id`,`follow_up_status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='CRM 通话记录';

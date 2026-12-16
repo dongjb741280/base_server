@@ -37,4 +37,11 @@ public class CrmCallRecordDO extends BaseDO {
     private Long talkTime;
     private String recordKey;
     private String cdrJson;
+    /** pending / processing / completed / failed */
+    private String followUpStatus;
+    private Long followUpUserId;
+    private String transcriptStatus;
+    private String transcript;
+    private String summaryStatus;
+    private String summary;
 }

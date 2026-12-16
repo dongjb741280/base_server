@@ -61,7 +61,7 @@ public class CrmCallIntegrationService {
         loginData.path("sips").forEach(sip -> sips.add(sip.asText()));
         return new CrmCallDialRespVO(target.phone, defaultAgentKey, loginData.path("token").asText(), 2, 1,
                 callWsUrl, callHttpBase, sips, loginData.path("sipPwd").asText(), sipWsUrl,
-                TenantContextHolder.getRequiredTenantId(), userId);
+                TenantContextHolder.getRequiredTenantId(), userId, target.ownerUserId);
     }
 
     private void validateDialConfiguration() {
@@ -116,12 +116,34 @@ public class CrmCallIntegrationService {
         return callRecordMapper.selectListByBiz(TenantContextHolder.getRequiredTenantId(), CrmBizTypeEnum.CRM_CONTACT.getType(), contactId);
     }
 
-    public String recording(Long id) {
+    public List<CrmCallRecordDO> pendingFollowUps() {
+        Long tenantId = TenantContextHolder.getRequiredTenantId();
+        Long userId = getLoginUserId();
+        return callRecordMapper.selectPendingFollowUps(tenantId, userId);
+    }
+
+    public CrmCallRecordDO updateFollowUp(Long id, String status) {
         CrmCallRecordDO record = callRecordMapper.selectById(id);
         if (record == null || !TenantContextHolder.getRequiredTenantId().equals(record.getTenantId())) {
             throw new IllegalArgumentException("通话记录不存在");
         }
-        requireReadPermission(record.getBizType(), record.getBizId(), getLoginUserId());
+        Long userId = getLoginUserId();
+        requireReadPermission(record.getBizType(), record.getBizId(), userId);
+        if (!CrmPermissionUtils.isCrmAdmin() && record.getFollowUpUserId() != null
+                && !record.getFollowUpUserId().equals(userId)) {
+            throw new IllegalArgumentException("只能处理分配给自己的回访任务");
+        }
+        if (!"processing".equals(status) && !"completed".equals(status) && !"failed".equals(status)) {
+            throw new IllegalArgumentException("不支持的回访状态");
+        }
+        record.setFollowUpStatus(status);
+        if ("processing".equals(status)) record.setFollowUpUserId(userId);
+        callRecordMapper.updateById(record);
+        return record;
+    }
+
+    public String recording(Long id) {
+        CrmCallRecordDO record = requireReadableRecord(id);
         if (!StringUtils.hasText(record.getRecordKey())) return null;
         try {
             HttpHeaders headers = new HttpHeaders();
@@ -134,6 +156,15 @@ public class CrmCallIntegrationService {
         } catch (Exception error) {
             throw new IllegalStateException("无法获取通话录音", error);
         }
+    }
+
+    public CrmCallRecordDO requireReadableRecord(Long id) {
+        CrmCallRecordDO record = callRecordMapper.selectById(id);
+        if (record == null || !TenantContextHolder.getRequiredTenantId().equals(record.getTenantId())) {
+            throw new IllegalArgumentException("通话记录不存在");
+        }
+        requireReadPermission(record.getBizType(), record.getBizId(), getLoginUserId());
+        return record;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -159,6 +190,11 @@ public class CrmCallIntegrationService {
         record.setCallTime(longValue(root, "callTime")); record.setAnswerTime(longValue(root, "answerTime"));
         record.setEndTime(longValue(root, "endTime")); record.setTalkTime(longValue(root, "talkTime"));
         record.setRecordKey(text(root, "record")); record.setCdrJson(body);
+        record.setFollowUpStatus("pending");
+        Long ownerUserId = longValue(data, "crmOwnerUserId");
+        record.setFollowUpUserId(ownerUserId != null ? ownerUserId : longValue(data, "crmUserId"));
+        record.setTranscriptStatus("pending");
+        record.setSummaryStatus("pending");
         if (record.getContactId() != null && CrmBizTypeEnum.CRM_CUSTOMER.getType().equals(bizType)) {
             CrmContactDO contact = contactService.getContact(record.getContactId());
             if (contact == null || !bizId.equals(contact.getCustomerId())) record.setContactId(null);
@@ -173,25 +209,56 @@ public class CrmCallIntegrationService {
                 CrmContactDO contact = contactService.getContact(contactId);
                 if (contact == null || !bizId.equals(contact.getCustomerId())) throw new IllegalArgumentException("联系人不属于该客户");
                 requireReadPermission(CrmBizTypeEnum.CRM_CONTACT.getType(), contactId, userId);
-                return new Target(first(contact.getMobile(), contact.getTelephone()));
+                return new Target(first(contact.getMobile(), contact.getTelephone()), contact.getOwnerUserId());
             }
             CrmCustomerDO customer = customerService.getCustomer(bizId);
             if (customer == null) throw new IllegalArgumentException("客户不存在");
-            return new Target(first(customer.getMobile(), customer.getTelephone()));
+            return new Target(first(customer.getMobile(), customer.getTelephone()), customer.getOwnerUserId());
         }
         if (CrmBizTypeEnum.CRM_CONTACT.getType().equals(bizType)) {
             CrmContactDO contact = contactService.getContact(bizId);
             if (contact == null) throw new IllegalArgumentException("联系人不存在");
             requireReadPermission(CrmBizTypeEnum.CRM_CONTACT.getType(), bizId, userId);
-            return new Target(first(contact.getMobile(), contact.getTelephone()));
+            return new Target(first(contact.getMobile(), contact.getTelephone()), contact.getOwnerUserId());
         }
         if (CrmBizTypeEnum.CRM_CLUE.getType().equals(bizType)) {
             requireReadPermission(bizType, bizId, userId);
             CrmClueDO clue = clueService.getClue(bizId);
             if (clue == null) throw new IllegalArgumentException("线索不存在");
-            return new Target(first(clue.getMobile(), clue.getTelephone()));
+            return new Target(first(clue.getMobile(), clue.getTelephone()), clue.getOwnerUserId());
         }
         throw new IllegalArgumentException("暂不支持该 CRM 业务类型");
+    }
+
+    public BatchTarget resolveBatchTarget(Integer bizType, Long bizId, Long contactId) {
+        Target target = resolve(bizType, bizId, contactId, getLoginUserId());
+        String name = "CRM-" + bizType + "-" + bizId;
+        if (CrmBizTypeEnum.CRM_CUSTOMER.getType().equals(bizType)) {
+            CrmCustomerDO customer = customerService.getCustomer(bizId);
+            if (customer != null && StringUtils.hasText(customer.getName())) name = customer.getName();
+        } else if (CrmBizTypeEnum.CRM_CONTACT.getType().equals(bizType)) {
+            CrmContactDO contact = contactService.getContact(bizId);
+            if (contact != null && StringUtils.hasText(contact.getName())) name = contact.getName();
+        } else if (CrmBizTypeEnum.CRM_CLUE.getType().equals(bizType)) {
+            CrmClueDO clue = clueService.getClue(bizId);
+            if (clue != null && StringUtils.hasText(clue.getName())) name = clue.getName();
+        }
+        return new BatchTarget(bizType, bizId, contactId, target.phone, name, target.ownerUserId);
+    }
+
+    public static class BatchTarget {
+        private final Integer bizType; private final Long bizId; private final Long contactId;
+        private final String phone; private final String name; private final Long ownerUserId;
+        BatchTarget(Integer bizType, Long bizId, Long contactId, String phone, String name, Long ownerUserId) {
+            this.bizType = bizType; this.bizId = bizId; this.contactId = contactId;
+            this.phone = phone; this.name = name; this.ownerUserId = ownerUserId;
+        }
+        public Integer getBizType() { return bizType; }
+        public Long getBizId() { return bizId; }
+        public Long getContactId() { return contactId; }
+        public String getPhone() { return phone; }
+        public String getName() { return name; }
+        public Long getOwnerUserId() { return ownerUserId; }
     }
 
     private void requireReadPermission(Integer bizType, Long bizId, Long userId) {
@@ -218,5 +285,9 @@ public class CrmCallIntegrationService {
     private static String first(String a, String b) { String phone = StringUtils.hasText(a) ? a : b; if (!StringUtils.hasText(phone)) throw new IllegalArgumentException("CRM 记录没有可拨打号码"); return phone; }
     private static Long longValue(JsonNode node, String name) { try { return node.path(name).isNumber() ? node.path(name).longValue() : Long.valueOf(node.path(name).asText()); } catch (Exception ignored) { return null; } }
     private static String text(JsonNode node, String name) { return node.path(name).asText(""); }
-    private static class Target { final String phone; Target(String phone) { this.phone = phone; } }
+    private static class Target {
+        final String phone;
+        final Long ownerUserId;
+        Target(String phone, Long ownerUserId) { this.phone = phone; this.ownerUserId = ownerUserId; }
+    }
 }

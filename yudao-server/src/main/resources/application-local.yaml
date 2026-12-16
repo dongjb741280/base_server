@@ -233,6 +233,15 @@ yudao:
     http-base: ${CRM_CALL_HTTP_BASE:http://127.0.0.1:7200/voxai-call}
     sip-ws-url: ${CRM_CALL_SIP_WS_URL:ws://172.20.10.5:5066}
     callback-secret: ${CRM_CALLBACK_SECRET:12345678}
+    ai-analysis-url: ${CRM_CALL_AI_ANALYSIS_URL:}
+    ai-api-key: ${CRM_CALL_AI_API_KEY:}
+    admin-username: ${CRM_CALL_ADMIN_USERNAME:admin}
+    admin-password: ${CRM_CALL_ADMIN_PASSWORD:12345678}
+    batch-source-id: ${CRM_CALL_BATCH_SOURCE_ID:0}
+    batch-fallback-group-id: ${CRM_CALL_BATCH_FALLBACK_GROUP_ID:0}
+    batch-number-pool-id: ${CRM_CALL_BATCH_NUMBER_POOL_ID:0}
+    batch-display-number: ${CRM_CALL_BATCH_DISPLAY_NUMBER:}
+    batch-owner-agent-map: '${CRM_CALL_BATCH_OWNER_AGENT_MAP:{}}'
   captcha:
     enable: false # 本地环境，暂时关闭图片验证码，方便登录等接口的测试；
   security:
