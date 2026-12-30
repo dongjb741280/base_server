@@ -237,11 +237,11 @@ yudao:
     ai-api-key: ${CRM_CALL_AI_API_KEY:}
     admin-username: ${CRM_CALL_ADMIN_USERNAME:admin}
     admin-password: ${CRM_CALL_ADMIN_PASSWORD:12345678}
-    batch-source-id: ${CRM_CALL_BATCH_SOURCE_ID:0}
-    batch-fallback-group-id: ${CRM_CALL_BATCH_FALLBACK_GROUP_ID:0}
-    batch-number-pool-id: ${CRM_CALL_BATCH_NUMBER_POOL_ID:0}
-    batch-display-number: ${CRM_CALL_BATCH_DISPLAY_NUMBER:}
-    batch-owner-agent-map: '${CRM_CALL_BATCH_OWNER_AGENT_MAP:{}}'
+    batch-source-id: ${CRM_CALL_BATCH_SOURCE_ID:1}
+    batch-fallback-group-id: ${CRM_CALL_BATCH_FALLBACK_GROUP_ID:25}
+    batch-number-pool-id: ${CRM_CALL_BATCH_NUMBER_POOL_ID:21}
+    batch-display-number: ${CRM_CALL_BATCH_DISPLAY_NUMBER:01088889999}
+    batch-owner-agent-map: '${CRM_CALL_BATCH_OWNER_AGENT_MAP:{"1":1}}'
   captcha:
     enable: false # 本地环境，暂时关闭图片验证码，方便登录等接口的测试；
   security:
