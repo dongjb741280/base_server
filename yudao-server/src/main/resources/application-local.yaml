@@ -3,6 +3,8 @@ server:
 
 --- #################### 数据库相关配置 ####################
 spring:
+  config:
+    import: "optional:file:${user.home}/.config/yudao/intellicall.properties"
   autoconfigure:
     # noinspection SpringBootApplicationYaml
     exclude:

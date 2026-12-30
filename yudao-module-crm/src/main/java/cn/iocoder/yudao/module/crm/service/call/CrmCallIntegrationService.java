@@ -158,6 +158,21 @@ public class CrmCallIntegrationService {
         }
     }
 
+    public byte[] recordingBytes(Long id) {
+        CrmCallRecordDO record = requireReadableRecord(id);
+        if (!StringUtils.hasText(record.getRecordKey())) return null;
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("X-CRM-Callback-Secret", callbackSecret);
+            ResponseEntity<byte[]> response = restTemplate.exchange(
+                    recordingBaseUrl + "/config/crmCallRecording/download/" + record.getCallId(),
+                    HttpMethod.GET, new HttpEntity<>(headers), byte[].class);
+            return response.getBody();
+        } catch (Exception error) {
+            throw new IllegalStateException("无法读取通话录音", error);
+        }
+    }
+
     public CrmCallRecordDO requireReadableRecord(Long id) {
         CrmCallRecordDO record = callRecordMapper.selectById(id);
         if (record == null || !TenantContextHolder.getRequiredTenantId().equals(record.getTenantId())) {
