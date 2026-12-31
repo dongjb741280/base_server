@@ -75,7 +75,7 @@ public class CrmCallAiService {
                 record.setTranscript(transcript);
                 record.setTranscriptStatus("completed");
                 callRecordMapper.updateById(record);
-                summary = summarize(transcript);
+                summary = summarize(transcript, callIntegrationService.aiEngineConfig());
             }
             if (!StringUtils.hasText(transcript)) throw new IllegalStateException("AI 服务未返回 transcript");
             record.setTranscript(transcript);
@@ -93,7 +93,7 @@ public class CrmCallAiService {
         }
     }
 
-    String summarize(String transcript) throws IOException {
+    String summarize(String transcript, JsonNode modelConfig) throws IOException {
         if (!StringUtils.hasText(engineToken)) throw new IllegalStateException("缺少 INTELLICALL_TOKEN");
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(engineToken);
@@ -107,8 +107,12 @@ public class CrmCallAiService {
             String part = transcript.substring(start, end).strip();
             start = end;
             if (part.isEmpty()) continue;
+            Map<String, Object> request = new LinkedHashMap<>();
+            request.put("text", part);
+            request.put("prompt", prompt);
+            request.put("modelConfig", objectMapper.convertValue(modelConfig, Map.class));
             JsonNode response = restTemplate.postForObject(endpoint,
-                    new HttpEntity<>(Map.of("text", part, "prompt", prompt), headers), JsonNode.class);
+                    new HttpEntity<>(request, headers), JsonNode.class);
             String text = response == null ? "" : response.path("text").asText("").strip();
             if (text.isEmpty()) throw new IllegalStateException("IntelliCall-Pro 返回空摘要");
             if (result.length() > 0) result.append("\n");

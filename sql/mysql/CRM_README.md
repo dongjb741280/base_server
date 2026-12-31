@@ -380,3 +380,6 @@ A: 线索（`crm_clue`）可以通过转化操作转化为客户（`crm_customer
 执行 `migration_20261216_crm_call_advanced.sql` 后才具备回访分配和 AI 分析字段。AI 分析默认从呼叫中心下载 WAV，发送到 FunASR `/transcribe`，再将转写文本发送到 IntelliCall-Pro `/v1/chat`。CRM 配置 `CRM_CALL_ASR_URL`、`INTELLICALL_URL` 和 `INTELLICALL_TOKEN`。IntelliCall-Pro 的 LLM provider、模型和凭据由其自身 `.env` 管理。
 
 分析失败时，CRM 将状态保存为 `failed` 并记录服务端错误。转写已经完成而摘要失败时，转写文本会保留，恢复 IntelliCall-Pro 后可以重新生成摘要。
+
+
+CRM 需要配置 `CRM_CALL_AI_ENGINE_ID` 指向呼叫中心 AI 引擎页面中的启用记录。CRM 会通过内部鉴权接口读取该记录的 `aiParams`，并将其作为 IntelliCall-Pro 的 `modelConfig`。

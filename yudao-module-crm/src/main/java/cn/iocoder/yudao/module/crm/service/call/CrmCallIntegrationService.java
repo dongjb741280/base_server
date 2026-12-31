@@ -51,6 +51,7 @@ public class CrmCallIntegrationService {
     @Value("${yudao.crm-call.ws-url:}") private String callWsUrl;
     @Value("${yudao.crm-call.http-base:}") private String callHttpBase;
     @Value("${yudao.crm-call.sip-ws-url:ws://127.0.0.1:5066}") private String sipWsUrl;
+    @Value("${yudao.crm-call.ai-engine-id:}") private String aiEngineId;
 
     public CrmCallDialRespVO dial(CrmCallDialReqVO req) {
         validateDialConfiguration();
@@ -156,6 +157,20 @@ public class CrmCallIntegrationService {
         } catch (Exception error) {
             throw new IllegalStateException("无法获取通话录音", error);
         }
+    }
+
+    public JsonNode aiEngineConfig() {
+        if (!StringUtils.hasText(aiEngineId)) throw new IllegalStateException("未配置 CRM AI 引擎 ID");
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-CRM-Callback-Secret", callbackSecret);
+        ResponseEntity<String> response = restTemplate.exchange(
+                recordingBaseUrl + "/config/crmCallRecording/engine/" + aiEngineId,
+                HttpMethod.GET, new HttpEntity<>(headers), String.class);
+        JsonNode data = objectMapper.readTree(response.getBody()).path("data");
+        if (data.isMissingNode() || !StringUtils.hasText(data.path("aiParams").asText())) {
+            throw new IllegalStateException("AI 引擎未配置 aiParams");
+        }
+        return objectMapper.readTree(data.path("aiParams").asText());
     }
 
     public byte[] recordingBytes(Long id) {

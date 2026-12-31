@@ -237,6 +237,9 @@ yudao:
     callback-secret: ${CRM_CALLBACK_SECRET:12345678}
     ai-analysis-url: ${CRM_CALL_AI_ANALYSIS_URL:}
     ai-api-key: ${CRM_CALL_AI_API_KEY:}
+    ai-engine-id: ${CRM_CALL_AI_ENGINE_ID:}
+    intellicall-url: ${INTELLICALL_URL:http://127.0.0.1:8088}
+    intellicall-token: ${INTELLICALL_TOKEN:}
     admin-username: ${CRM_CALL_ADMIN_USERNAME:admin}
     admin-password: ${CRM_CALL_ADMIN_PASSWORD:12345678}
     batch-source-id: ${CRM_CALL_BATCH_SOURCE_ID:1}
